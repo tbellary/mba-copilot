@@ -5,6 +5,8 @@ export interface Message {
   content: string;
   sources?: Source[];
   weakMatches?: boolean; // No passage reached the minimum relevance: sources are the closest ones
+  sent?: string; // What went to the model, when the chat shows something shorter
+  quiz?: boolean; // Quiz questions awaiting the student's answers
 }
 
 export interface Source {

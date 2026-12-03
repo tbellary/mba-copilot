@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileText,
   FolderUp,
+  GraduationCap,
   Menu,
   MessageSquarePlus,
   Send,
@@ -52,6 +53,7 @@ import {
   uploadPath,
   withUploadedDocument,
 } from '@/lib/uploads';
+import { awaitingQuizAnswers, chatHistory, QUIZ_PASSAGES, quizRequest } from '@/lib/quiz';
 
 // Chunks embedded per /embed-batch request. A whole batch's text stays well
 // under Vercel's 4.5MB body limit, and each request finishes well under the
@@ -249,17 +251,27 @@ export default function Home() {
     }
   }, [error]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  const sendMessage = async (text: string, { quiz = false } = {}) => {
+    if (!text || isLoading) return;
     // undefined searches every document, [] none, and null means the document list
     // hasn't loaded, so the ticks can't be honoured yet (see lib/selection.ts).
     const scope = retrievalScope(selectedDocIds, documents.map((d) => d.id), documentsLoaded);
     if (scope === null) return;
 
-    const userMessage = input.trim();
-    setInput('');
-    setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
+    const userMessage = text;
+    // A quiz reads more passages, with no relevance cutoff: "quiz me" resembles none of
+    // them closely. Grading the reply skips the cutoff too.
+    const requestSettings = quiz
+      ? { ...settings, top_k: QUIZ_PASSAGES, min_score: 0 }
+      : awaitingQuizAnswers(messages)
+        ? { ...settings, min_score: 0 }
+        : settings;
+    setMessages((prev) => [
+      ...prev,
+      quiz
+        ? { role: 'user', content: 'Quiz me', sent: userMessage }
+        : { role: 'user', content: userMessage },
+    ]);
     setIsLoading(true);
     setError(null);
 
@@ -269,8 +281,8 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: userMessage,
-          history: messages.map(({ role, content }) => ({ role, content })), // Only send role and content, not sources
-          settings: settings,
+          history: chatHistory(messages),
+          settings: requestSettings,
           document_ids: scope,
         }),
       });
@@ -288,6 +300,7 @@ export default function Home() {
           content: data.answer,
           sources: data.sources,
           weakMatches: data.weak_matches,
+          quiz,
         },
       ]);
     } catch (err) {
@@ -303,6 +316,15 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = input.trim();
+    // Keep what's typed if it can't be sent yet.
+    if (!text || isLoading || !documentsLoaded) return;
+    setInput('');
+    await sendMessage(text);
   };
 
   const processFiles = useCallback(async (files: File[]) => {
@@ -899,6 +921,20 @@ export default function Home() {
                 )}
               </div>
             </div>
+            <button
+              onClick={() => void sendMessage(quizRequest(Math.random()), { quiz: true })}
+              disabled={
+                isLoading ||
+                !documentsLoaded ||
+                documents.length === 0 ||
+                searchScope === 'no documents'
+              }
+              className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-columbia-600 text-white rounded-lg hover:bg-columbia-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title={`Five practice questions on ${searchScope}`}
+            >
+              <GraduationCap className="w-5 h-5" />
+              Quiz me
+            </button>
             <button
               onClick={handleNewChat}
               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
