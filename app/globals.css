@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Dark mode: also makes dropdowns, text fields and sliders use the browser's dark style. */
+  color-scheme: dark;
+  --background: #0f1218;
+  --foreground: #e8ebf1;
 }
 
 body {
@@ -59,7 +61,8 @@ body {
 }
 
 .markdown-content pre {
-  @apply bg-slate-800 text-slate-100 p-4 rounded-lg overflow-x-auto mb-3;
+  @apply text-slate-800 p-4 rounded-lg overflow-x-auto mb-3;
+  background: #07090d;
 }
 
 .markdown-content pre code {
